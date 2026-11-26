@@ -22,7 +22,10 @@ RNAseq.resAnnot(
   padj = 0.05,
   logFC = 1,
   add.colors = NULL,
-  targets = NULL
+  targets = NULL,
+  method = c("limma", "DESeq2"),
+  contrastFactor = "Cond",
+  alpha = 0.1
 )
 }
 \arguments{
@@ -32,9 +35,15 @@ RNAseq.resAnnot(
 
 \item{cond}{Vector with sample conditions used in the contrasts, same order as colnames(exprMat).}
 
-\item{fitMain}{Object obtained after contrasts.fit() function from limma package is applied. Usually fit.main.}
+\item{fitMain}{For method = "limma", a limma fit object after contrasts.fit() (usually fit.main); for method = "DESeq2", a DESeqDataSet object (dds).}
 
-\item{contrast}{List of vectors with each contrast to use.}
+\item{contrast}{List of vectors with each contrast to use. For method = "DESeq2", each pair is interpreted as first level versus second level.}
+
+\item{method}{Results method to use: "limma" (default) or "DESeq2".}
+
+\item{contrastFactor}{Name of the DESeq2 design factor used for the contrasts. Default = "Cond".}
+
+\item{alpha}{Alpha threshold passed to DESeq2::results() for independent filtering. Default = 0.1.}
 
 \item{species}{Species used to retrieve annotations (human or mouse). Default = "human"}
 

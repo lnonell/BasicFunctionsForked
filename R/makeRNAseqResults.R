@@ -5,8 +5,11 @@
 #' @param exprMat Matrix of expression in CPM(E expression provided by voom), TMM or in counts, with rownames = Geneid.
 #' @param annotMat Matrix with annotations obtained with `getAnnot` or `makeAnnot` functions. If NULL, will retrieve annotations from Ensembl release 115. Default = NULL
 #' @param cond Vector with sample conditions used in the contrasts, same order as colnames(exprMat).
-#' @param fitMain Object obtained after contrasts.fit() function from limma package is applied. Usually fit.main.
-#' @param contrast List of vectors with each contrast to use.
+#' @param fitMain For method = "limma", a limma fit object after contrasts.fit() (usually fit.main); for method = "DESeq2", a DESeqDataSet object (dds).
+#' @param contrast List of vectors with each contrast to use. For method = "DESeq2", each pair is interpreted as first level versus second level.
+#' @param method Results method to use: "limma" (default) or "DESeq2".
+#' @param contrastFactor Name of the DESeq2 design factor used for the contrasts. Default = "Cond".
+#' @param alpha Alpha threshold passed to DESeq2::results() for independent filtering. Default = 0.1.
 #' @param species Species used to retrieve annotations (human or mouse). Default = "human"
 #' @param GO Add annotation with GO. Default = TRUE
 #' @param geneidCol Column of annotMat that contains gene identifier. Default = "Geneid"
@@ -34,13 +37,35 @@
 #' @export RNAseq.resAnnot 
 
 
-RNAseq.resAnnot <- function(exprMat, annotMat = NULL, cond, fitMain, contrast, species = "human", GO = TRUE, geneidCol = "Geneid", idType = "SYMBOL", resultsDir = getwd(), resAnnotFilename = "resultsAnnot", Excel = TRUE, excelFilename, pvalue = NULL, padj = 0.05, logFC = 1, add.colors = NULL, targets = NULL) {
+RNAseq.resAnnot <- function(exprMat, annotMat = NULL, cond, fitMain, contrast, species = "human", GO = TRUE, geneidCol = "Geneid", idType = "SYMBOL", resultsDir = getwd(), resAnnotFilename = "resultsAnnot", Excel = TRUE, excelFilename, pvalue = NULL, padj = 0.05, logFC = 1, add.colors = NULL, targets = NULL, method = c("limma", "DESeq2"), contrastFactor = "Cond", alpha = 0.1) {
   
-  #Obtain contrasts with limma
+  method <- match.arg(method)
+  if (method == "DESeq2") {
+    if (!requireNamespace("DESeq2", quietly = TRUE)) {
+      stop("The DESeq2 package is required when method = 'DESeq2'.", call. = FALSE)
+    }
+    if (length(alpha) != 1L || !is.numeric(alpha) || !is.finite(alpha) || alpha < 0 || alpha > 1) {
+      stop("'alpha' must be a single finite number between 0 and 1.", call. = FALSE)
+    }
+    if (any(vapply(contrast, length, integer(1)) != 2L)) {
+      stop("Each DESeq2 contrast must contain exactly two condition levels.", call. = FALSE)
+    }
+  }
+
+  #Obtain results for each contrast
   ConList <- vector("list", length(contrast)) 
-  for (i in 1:length(contrast)) {
-    ConList[[i]] <- topTable(fitMain, n = Inf, coef = i, adjust = "fdr")[,c("logFC", "P.Value", "adj.P.Val")]
-    ConList[[i]] <- ConList[[i]][order(rownames(ConList[[i]])),]
+  for (i in seq_along(contrast)) {
+    if (method == "limma") {
+      ConList[[i]] <- topTable(fitMain, n = Inf, coef = i, adjust = "fdr")[, c("logFC", "P.Value", "adj.P.Val")]
+    } else {
+      deseq.result <- DESeq2::results(
+        fitMain,
+        contrast = c(contrastFactor, contrast[[i]][1], contrast[[i]][2]),
+        alpha = alpha
+      )
+      ConList[[i]] <- .formatDESeqResults(deseq.result)
+    }
+    ConList[[i]] <- ConList[[i]][order(rownames(ConList[[i]])), , drop = FALSE]
   }
   
   #Scale values from count matrix (normalized or not) for the heatmap
@@ -287,6 +312,15 @@ RNAseq.resAnnot <- function(exprMat, annotMat = NULL, cond, fitMain, contrast, s
   
 }
 
+.formatDESeqResults <- function(result) {
+  data.frame(
+    logFC = result$log2FoldChange,
+    P.Value = result$pvalue,
+    adj.P.Val = result$padj,
+    row.names = rownames(result),
+    check.names = FALSE
+  )
+}
 
 #' Create RNAseq results in Excel
 #' 

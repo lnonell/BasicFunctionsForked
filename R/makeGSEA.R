@@ -53,7 +53,7 @@ makeGSEA <- function(results, contrast, gmt, resultsDir = getwd(), collectionNam
     pCol = paste("P.Value", contrast[[i]][1], "vs", contrast[[i]][2], sep = ".") # pval column
     logfcCol = paste("logFC", contrast[[i]][1], "vs", contrast[[i]][2], sep = ".") # logFC column
     
-    logP = -log10(results[,pCol])
+    logP = -log10(results[,pCol] + 1)
     logFC <- results[,logfcCol]
     sign = sign(logFC)
     
